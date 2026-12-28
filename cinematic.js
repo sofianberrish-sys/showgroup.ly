@@ -26,13 +26,47 @@
   aisle.className = 'cinema-aisle';
   aisle.alt = '';
   aisle.decoding = 'async';
-  aisle.src = 'images/entrance-clean.png';
+  aisle.src = 'images/scene/complete.webp';
   aisle.addEventListener('error', () => { aisle.hidden = true; });
   world.append(aisle);
+  const wall = createWall();
   const pointerCapable = window.matchMedia('(hover: hover) and (pointer: fine)');
   const foreground = createForeground();
   let pointerX = 0;
   let pointerY = 0;
+
+  // جدار الصور: لوحته الوسطى هي مشهد الحديقة نفسه، فتقترب الكاميرا منه دون قطع.
+  function createWall() {
+    const plane = document.createElement('div');
+    plane.className = 'wall';
+    plane.setAttribute('aria-hidden', 'true');
+    for (let row = 0; row < 7; row++) {
+      const line = document.createElement('div');
+      line.className = 'wall-row';
+      for (let column = 0; column < 5; column++) {
+        if (row === 3 && column === 2) {
+          line.append(document.createElement('span'));
+          continue;
+        }
+        const tile = document.createElement('img');
+        // ترتيب يبدأ بالصفوف الوسطى الظاهرة على كل الشاشات.
+        const order = [28, 14, 4, 0, 9, 19, 24][row] + (row === 3 && column > 2 ? column - 1 : column);
+        tile.src = 'images/wall/' + String(order % 34 + 1).padStart(2, '0') + '.webp';
+        tile.alt = '';
+        tile.width = 600;
+        tile.height = 400;
+        tile.decoding = 'async';
+        line.append(tile);
+      }
+      plane.append(line);
+    }
+    const light = document.createElement('div');
+    light.className = 'wall-light';
+    light.append(document.createElement('span'));
+    hero.insertBefore(plane, world);
+    hero.insertBefore(light, shade);
+    return { plane, light };
+  }
 
   // Vase and bouquet share one registered photo plane, so resizing preserves perspective.
   function createForeground() {
@@ -44,12 +78,12 @@
       flowers.className = 'cinema-blooms';
       flowers.alt = '';
       flowers.decoding = 'async';
-      flowers.src = 'images/decor-foreground.png';
+      flowers.src = 'images/scene/bouquet.webp';
       const vase = document.createElement('img');
       vase.className = 'cinema-vase';
       vase.alt = '';
       vase.decoding = 'async';
-      vase.src = 'images/decor-vase-empty.png';
+      vase.src = 'images/scene/vase.webp';
       // Only the front lip sits above the stems; the bouquet remains inside the opening.
       const rim = document.createElement('img');
       rim.className = 'cinema-vase-lip';
@@ -80,16 +114,14 @@
     {
       image: 'images/8.jpeg',
       title: 'نقترب… فتظهر الحكاية.',
-      label: 'THE SCENE',
       description: 'تناغم الورد والخامات، وحضور يملأ المكان.',
-      chapter: '02 / المشهد',
+      chapter: 'المشهد',
     },
     {
       image: 'images/14.jpeg',
       title: 'وفي كل تفصيلة، أثر.',
-      label: 'THE DETAILS',
       description: 'ألوان وضوء ولمسات صغيرة، تُكمل الصورة.',
-      chapter: '03 / التفاصيل',
+      chapter: 'التفاصيل',
     },
   ];
 
@@ -108,20 +140,17 @@
     const caption = document.createElement('div');
     caption.className = 'cinema-caption';
     caption.setAttribute('aria-hidden', 'true');
-    const label = document.createElement('p');
-    label.className = 'eyebrow';
-    label.textContent = scene.label;
     const title = document.createElement('h2');
     title.textContent = scene.title;
     const description = document.createElement('p');
     description.textContent = scene.description;
-    caption.append(label, title, description);
+    caption.append(title, description);
     if (index === scenes.length - 1) {
       caption.classList.add('is-actionable');
       const explore = document.createElement('a');
       explore.className = 'button button-light cinema-explore';
       explore.href = '#portfolio';
-      explore.textContent = 'اكتشف بقية أعمالنا ↙';
+      explore.textContent = 'شاهد بقية أعمالنا';
       caption.append(explore);
     }
     caption.inert = true;
@@ -135,7 +164,7 @@
   chapters.className = 'cinema-chapters';
   chapters.setAttribute('aria-label', 'مشاهد الافتتاحية');
   const stops = [0, .91, .99];
-  const chapterLinks = ['01 / البداية', ...scenes.map(scene => scene.chapter)].map((title, i) => {
+  const chapterLinks = ['البداية', ...scenes.map(scene => scene.chapter)].map((title, i) => {
     const anchor = document.createElement('span');
     anchor.className = 'cinema-anchor';
     anchor.id = 'cinema-chapter-' + i;
@@ -147,7 +176,8 @@
       event.preventDefault();
       const top = journey.getBoundingClientRect().top + window.scrollY;
       window.scrollTo({
-        top: top + Math.max(0, journey.offsetHeight - window.innerHeight) * stops[i],
+        top: i === 0 ? top : top + leadLength() +
+          Math.max(0, journey.offsetHeight - window.innerHeight - leadLength()) * stops[i],
         behavior: 'auto',
       });
     });
@@ -158,7 +188,7 @@
   actions.className = 'cinema-actions';
   const skip = document.createElement('a');
   skip.href = '#intro';
-  skip.textContent = 'تجاوز المشهد ↓';
+  skip.textContent = 'تجاوز المشهد';
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.setAttribute('aria-pressed', 'false');
@@ -185,6 +215,8 @@
   let scheduled = false;
   let pageVisible = true;
   let displayedProgress = null;
+  let displayedZoom = 0;
+  const leadLength = () => window.innerHeight * 1.3;
   let displayedPointerX = 0;
   let displayedPointerY = 0;
 
@@ -197,11 +229,16 @@
     scheduled = false;
     if (motionPreference.matches || manualStatic || !pageVisible) return;
     const rect = journey.getBoundingClientRect();
-    const target = clamp(-rect.top / Math.max(1, journey.offsetHeight - window.innerHeight));
+    const lead = leadLength();
+    const target = clamp((-rect.top - lead) /
+      Math.max(1, journey.offsetHeight - window.innerHeight - lead));
+    const zoomTarget = clamp(-rect.top / lead);
     if (displayedProgress === null || Math.abs(target - displayedProgress) > .35) {
       displayedProgress = target;
+      displayedZoom = zoomTarget;
     }
     displayedProgress = follow(displayedProgress, target);
+    displayedZoom = follow(displayedZoom, zoomTarget);
     displayedPointerX = follow(displayedPointerX, pointerX);
     displayedPointerY = follow(displayedPointerY, pointerY);
     const p = displayedProgress;
@@ -211,20 +248,34 @@
     const approach = blend(p, .2, .83);
     const build = assembly?.render(p);
     if (build && build.step !== lastBuildStep) {
-      buildStatus.textContent = String(build.step).padStart(2, '0') + ' / 12 · ' + build.label;
+      buildStatus.textContent = build.label;
       lastBuildStep = build.step;
     }
-    buildStatus.style.opacity = String(1 - firstFade);
+    const zoom = blend(displayedZoom, 0, 1);
+    buildStatus.style.opacity = String((1 - firstFade) * blend(displayedZoom, .92, 1));
     paintAisle(p, firstFade);
     const cameraX = compactScreen.matches ? 0 : displayedPointerX * 5;
     const cameraY = compactScreen.matches ? 0 : displayedPointerY * 3;
+    const tile = wall.plane.querySelector('span').offsetWidth / Math.max(1, world.offsetWidth);
+    const camera = Math.pow(1.02 / tile, zoom);
+    const tilt = -9 * (1 - zoom);
     world.style.transform =
-      `translate(-50%, -50%) scale(${1.02 + depth * approach}) ` +
-      `translate(${cameraX}px, ${cameraY}px)`;
+      `translate(-50%, -50%) rotate(${tilt}deg) scale(${tile * camera + depth * approach}) ` +
+      `translate(${cameraX * zoom}px, ${cameraY * zoom}px)`;
+    wall.plane.style.transform =
+      `translate(-50%, -50%) rotate(${tilt}deg) scale(${camera})`;
+    wall.plane.style.opacity = String(1 - blend(displayedZoom, .72, 1));
+    wall.light.style.opacity = String(1 - blend(displayedZoom, .25, .85));
+    wall.light.style.transform =
+      `translate3d(${displayedPointerX * 34}vw, ${displayedPointerY * 30}svh, 0)`;
+    const onWall = displayedZoom < 1;
+    if (onWall === wall.plane.hidden) wall.plane.hidden = wall.light.hidden = !onWall;
+    shade.style.opacity = String(blend(displayedZoom, .6, 1));
+    controls.classList.toggle('is-opening', displayedZoom < .9);
     paintForeground(p, firstFade, approach);
-    openingCopy.style.opacity = String(1 - blend(p, .025, .08));
-    openingCopy.style.transform = `translateY(${-25 * blend(p, .025, .08)}px)`;
-    openingCopy.inert = p > .08;
+    openingCopy.style.opacity = String(1 - blend(displayedZoom, .12, .42));
+    openingCopy.style.transform = `translateY(${-40 * blend(displayedZoom, .12, .42)}px)`;
+    openingCopy.inert = displayedZoom > .42;
 
     layers[0].layer.style.opacity = String(firstFade);
     layers[0].image.style.transform =
@@ -248,7 +299,7 @@
       else link.removeAttribute('aria-current');
     });
     progressFill.style.transform = `scaleX(${p})`;
-    if (p !== target || displayedPointerX !== pointerX || displayedPointerY !== pointerY) {
+    if (p !== target || displayedZoom !== zoomTarget || displayedPointerX !== pointerX || displayedPointerY !== pointerY) {
       requestPaint();
     }
   }
@@ -318,6 +369,8 @@
       assembly?.render(1, true);
       buildStatus.style.opacity = '0';
       world.style.transform = 'translate(-50%, -50%)';
+      wall.plane.hidden = wall.light.hidden = true;
+      shade.style.opacity = '1';
       aisle.style.opacity = '1';
       aisle.style.maskImage = 'none';
       aisle.style.webkitMaskImage = 'none';
