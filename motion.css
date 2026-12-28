@@ -167,3 +167,7 @@ footer { background: var(--night); font-size: 13px; }
 }
 .cinema-journey .hero h1, .statement h2 { text-shadow: 0 2px 30px #0b070899; }
 dialog { background: var(--night); }
+
+/* مشهد التجهيز على Canvas واحد */
+.cinema-world .film { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cinema-journey .hero-shade { background: linear-gradient(0deg, #0b0708b3, #0b070800 38%); }

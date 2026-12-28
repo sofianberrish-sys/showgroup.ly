@@ -21,17 +21,8 @@
   hero.insertBefore(world, shade);
   world.append(opening);
   const assembly = window.ShowGroupAssembly?.create(world, requestPaint);
-  // Restore the aisle from the distant platform toward the vases with a soft fade front.
-  const aisle = document.createElement('img');
-  aisle.className = 'cinema-aisle';
-  aisle.alt = '';
-  aisle.decoding = 'async';
-  aisle.src = 'images/scene/complete.webp';
-  aisle.addEventListener('error', () => { aisle.hidden = true; });
-  world.append(aisle);
   const wall = createWall();
   const pointerCapable = window.matchMedia('(hover: hover) and (pointer: fine)');
-  const foreground = createForeground();
   let pointerX = 0;
   let pointerY = 0;
 
@@ -66,48 +57,6 @@
     hero.insertBefore(plane, world);
     hero.insertBefore(light, shade);
     return { plane, light };
-  }
-
-  // Vase and bouquet share one registered photo plane, so resizing preserves perspective.
-  function createForeground() {
-    return ['left', 'right'].map(side => {
-      const layer = document.createElement('div');
-      layer.className = 'cinema-depth cinema-depth-' + side;
-      layer.setAttribute('aria-hidden', 'true');
-      const flowers = document.createElement('img');
-      flowers.className = 'cinema-blooms';
-      flowers.alt = '';
-      flowers.decoding = 'async';
-      flowers.src = 'images/scene/bouquet.webp';
-      const vase = document.createElement('img');
-      vase.className = 'cinema-vase';
-      vase.alt = '';
-      vase.decoding = 'async';
-      vase.src = 'images/scene/vase.webp';
-      // Only the front lip sits above the stems; the bouquet remains inside the opening.
-      const rim = document.createElement('img');
-      rim.className = 'cinema-vase-lip';
-      rim.alt = '';
-      rim.decoding = 'async';
-      rim.src = vase.src;
-      const reveal = () => {
-        if (flowers.complete && vase.complete && flowers.naturalWidth && vase.naturalWidth) {
-          layer.classList.add('is-loaded');
-        }
-      };
-      flowers.addEventListener('load', reveal);
-      vase.addEventListener('load', reveal);
-      const fail = () => {
-        layer.dataset.failed = 'true';
-        layer.hidden = true;
-      };
-      flowers.addEventListener('error', fail);
-      vase.addEventListener('error', fail);
-      layer.append(vase, flowers, rim);
-      world.append(layer);
-      reveal();
-      return { layer, flowers };
-    });
   }
 
   const scenes = [
@@ -163,7 +112,7 @@
   const chapters = document.createElement('nav');
   chapters.className = 'cinema-chapters';
   chapters.setAttribute('aria-label', 'مشاهد الافتتاحية');
-  const stops = [0, .91, .99];
+  const stops = [0, .938, .995];
   const chapterLinks = ['البداية', ...scenes.map(scene => scene.chapter)].map((title, i) => {
     const anchor = document.createElement('span');
     anchor.className = 'cinema-anchor';
@@ -242,18 +191,17 @@
     displayedPointerX = follow(displayedPointerX, pointerX);
     displayedPointerY = follow(displayedPointerY, pointerY);
     const p = displayedProgress;
-    const depth = compactScreen.matches ? .06 : .13;
-    const firstFade = blend(p, .84, .89);
-    const secondFade = blend(p, .945, .975);
-    const approach = blend(p, .2, .83);
+    const depth = compactScreen.matches ? .05 : .1;
+    const firstFade = blend(p, .885, .92);
+    const secondFade = blend(p, .955, .98);
+    const approach = blend(p, .1, .86);
     const build = assembly?.render(p);
-    if (build && build.step !== lastBuildStep) {
+    if (build && build.label !== lastBuildStep) {
       buildStatus.textContent = build.label;
-      lastBuildStep = build.step;
+      lastBuildStep = build.label;
     }
     const zoom = blend(displayedZoom, 0, 1);
     buildStatus.style.opacity = String((1 - firstFade) * blend(displayedZoom, .92, 1));
-    paintAisle(p, firstFade);
     const cameraX = compactScreen.matches ? 0 : displayedPointerX * 5;
     const cameraY = compactScreen.matches ? 0 : displayedPointerY * 3;
     const tile = wall.plane.querySelector('span').offsetWidth / Math.max(1, world.offsetWidth);
@@ -272,7 +220,6 @@
     if (onWall === wall.plane.hidden) wall.plane.hidden = wall.light.hidden = !onWall;
     shade.style.opacity = String(blend(displayedZoom, .6, 1));
     controls.classList.toggle('is-opening', displayedZoom < .9);
-    paintForeground(p, firstFade, approach);
     openingCopy.style.opacity = String(1 - blend(displayedZoom, .12, .42));
     openingCopy.style.transform = `translateY(${-40 * blend(displayedZoom, .12, .42)}px)`;
     openingCopy.inert = displayedZoom > .42;
@@ -284,8 +231,8 @@
     layers[1].image.style.transform =
       `scale(${1.03 + depth * .7 * blend(p, .68, 1)})`;
     const captionProgress = [
-      blend(p, .885, .9) * (1 - blend(p, .93, .945)),
-      blend(p, .975, .99),
+      blend(p, .915, .928) * (1 - blend(p, .948, .958)),
+      blend(p, .978, .99),
     ];
     layers.forEach((scene, i) => {
       scene.caption.style.opacity = String(captionProgress[i]);
@@ -293,7 +240,7 @@
       scene.caption.setAttribute('aria-hidden', String(captionProgress[i] < .6));
       scene.caption.inert = captionProgress[i] < .6;
     });
-    const chapter = p < .87 ? 0 : p < .96 ? 1 : 2;
+    const chapter = p < .9 ? 0 : p < .967 ? 1 : 2;
     chapterLinks.forEach((link, i) => {
       if (i === chapter) link.setAttribute('aria-current', 'step');
       else link.removeAttribute('aria-current');
@@ -302,38 +249,6 @@
     if (p !== target || displayedZoom !== zoomTarget || displayedPointerX !== pointerX || displayedPointerY !== pointerY) {
       requestPaint();
     }
-  }
-
-  // The mask follows image depth: small Y values are at the platform, large Y at the vases.
-  function paintAisle(progress, sceneFade) {
-    const extension = blend(progress, .61, .675);
-    // Start at the photographed walkway head, then reveal only to its lower edge.
-    const front = 56 + extension * 27.2;
-    const feather = 0.8;
-    const mask = extension === 1 ? 'none' :
-      `linear-gradient(to bottom, #000 0%, #000 ${front - feather}%, ` +
-      `transparent ${front + feather}%, transparent 100%)`;
-    aisle.style.maskImage = mask;
-    aisle.style.webkitMaskImage = mask;
-    aisle.style.opacity = String(blend(progress, .61, .62) * (1 - sceneFade));
-  }
-
-  // Fade the fitted bouquet in place, with its stem base behind the front lip.
-  function paintForeground(progress, fade, approach) {
-    const strength = compactScreen.matches ? .35 : 1;
-    foreground.forEach(({ layer, flowers }, index) => {
-      const direction = index === 0 ? -1 : 1;
-      const horizontal = direction * approach * 10 * strength - displayedPointerX * 3;
-      const vertical = approach * 4 * strength - displayedPointerY * 2;
-      layer.style.transform =
-        `translate3d(${horizontal}px, ${vertical}px, 0)`;
-      layer.style.opacity = String(blend(progress, .69, .735) * (1 - fade));
-      layer.hidden = progress > .9 || layer.dataset.failed === 'true';
-      const growth = blend(progress, .75 + index * .004, .795 + index * .004);
-      flowers.style.transform =
-        `translateY(calc(.8% + ${(1 - growth) * 6}px)) scale(.82)`;
-      flowers.style.opacity = String(growth);
-    });
   }
 
   function requestPaint() {
@@ -371,16 +286,6 @@
       world.style.transform = 'translate(-50%, -50%)';
       wall.plane.hidden = wall.light.hidden = true;
       shade.style.opacity = '1';
-      aisle.style.opacity = '1';
-      aisle.style.maskImage = 'none';
-      aisle.style.webkitMaskImage = 'none';
-      foreground.forEach(({ layer, flowers }) => {
-        layer.hidden = layer.dataset.failed === 'true';
-        layer.style.transform = 'none';
-        layer.style.opacity = '1';
-        flowers.style.transform = 'translateY(.8%) scale(.82)';
-        flowers.style.opacity = '1';
-      });
     }
     requestPaint();
   }
