@@ -171,3 +171,37 @@ dialog { background: var(--night); }
 /* مشهد التجهيز على Canvas واحد */
 .cinema-world .film { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cinema-journey .hero-shade { background: linear-gradient(0deg, #0b0708b3, #0b070800 38%); }
+
+/* مؤشر التمرير */
+.scroll-cue {
+  position: absolute; bottom: 26px; left: 50%; z-index: 5; translate: -50% 0;
+  display: grid; justify-items: center; gap: 8px; padding: 6px 14px;
+  border: 0; background: none; color: #fff; font: inherit; font-size: 16px; font-weight: 600; line-height: 1.5;
+  white-space: nowrap; text-shadow: 0 1px 12px #0b0708; cursor: pointer;
+  transition: opacity .4s, visibility .4s;
+}
+.scroll-cue svg { width: 46px; height: 65px; overflow: visible; filter: drop-shadow(0 2px 10px #0b070899); }
+.cue-line { fill: none; stroke: #f0c8b4; stroke-width: 1.8; }
+.cue-fill { fill: #f0c8b4; opacity: .55; transform-origin: 50% 100%; transform: scaleY(var(--fill, 0)); }
+.cue-arrow { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; animation: cue-drop 2s cubic-bezier(.5, 0, .2, 1) infinite; }
+@keyframes cue-drop { 0% { transform: translateY(-12px); opacity: 0; } 35%, 65% { transform: none; opacity: 1; } 100% { transform: translateY(12px); opacity: 0; } }
+.scroll-cue:hover .cue-line { stroke: #fff; }
+.scroll-cue.is-scene { bottom: 22px; }
+.scroll-cue.is-scene span { display: none; }
+.scroll-cue.is-scene svg { width: 34px; height: 48px; }
+.scroll-cue.is-scene .cue-fill { display: none; }
+.scroll-cue.is-scene:not(.is-idle), .scroll-cue.is-away { opacity: 0; visibility: hidden; }
+.cinema-journey.is-static .scroll-cue { display: none; }
+.cinema-actions button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-color: #ffffff59; background: #0b070880; }
+.cinema-actions button svg { width: 20px; height: 20px; fill: #fff; }
+.cinema-actions a { font-size: 14px; font-weight: 600; padding: 10px 0; }
+.is-opening .cinema-actions a { visibility: hidden; }
+.cinema-caption.is-actionable .cinema-explore { margin-top: 8px; }
+@media (max-width: 700px) {
+  .cinema-journey .hero-content { padding-bottom: 168px; }
+  .cinema-journey .hero h1 { font-size: clamp(30px, 10vw, 60px); line-height: 1.45; margin-bottom: 20px; }
+  .cinema-journey .hero-description, .hero-actions .text-link { display: none; }
+  .scroll-cue { bottom: 20px; font-size: 17px; }
+  .cinema-chapters { display: none; }
+  .cinema-build-status { bottom: 104px; font-size: 38px; }
+}

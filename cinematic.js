@@ -63,13 +63,11 @@
     {
       image: 'images/8.jpeg',
       title: 'نقترب… فتظهر الحكاية.',
-      description: 'تناغم الورد والخامات، وحضور يملأ المكان.',
       chapter: 'المشهد',
     },
     {
       image: 'images/14.jpeg',
       title: 'وفي كل تفصيلة، أثر.',
-      description: 'ألوان وضوء ولمسات صغيرة، تُكمل الصورة.',
       chapter: 'التفاصيل',
     },
   ];
@@ -91,15 +89,13 @@
     caption.setAttribute('aria-hidden', 'true');
     const title = document.createElement('h2');
     title.textContent = scene.title;
-    const description = document.createElement('p');
-    description.textContent = scene.description;
-    caption.append(title, description);
+    caption.append(title);
     if (index === scenes.length - 1) {
       caption.classList.add('is-actionable');
       const explore = document.createElement('a');
       explore.className = 'button button-light cinema-explore';
       explore.href = '#portfolio';
-      explore.textContent = 'شاهد بقية أعمالنا';
+      explore.textContent = 'شاهد أعمالنا';
       caption.append(explore);
     }
     caption.inert = true;
@@ -137,12 +133,55 @@
   actions.className = 'cinema-actions';
   const skip = document.createElement('a');
   skip.href = '#intro';
-  skip.textContent = 'تجاوز المشهد';
+  skip.textContent = 'تخطّي';
+  skip.setAttribute('aria-label', 'تخطّي المشهد');
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.setAttribute('aria-pressed', 'false');
   actions.append(skip, toggle);
   controls.append(chapters, actions);
+  // مؤشر التمرير: قوس يمتلئ بالضوء مع التمرير، والضغط عليه يبدأ المشهد.
+  const cue = document.createElement('button');
+  cue.type = 'button';
+  cue.className = 'scroll-cue';
+  cue.innerHTML = '<svg viewBox="0 0 44 62" aria-hidden="true"><defs><clipPath id="cue-arch">' +
+    '<path d="M2 60V26C2 14 13 10 22 2c9 8 20 12 20 24v34z"/></clipPath></defs>' +
+    '<g clip-path="url(#cue-arch)"><rect class="cue-fill" width="44" height="62"/></g>' +
+    '<path class="cue-line" d="M2 60V26C2 14 13 10 22 2c9 8 20 12 20 24v34z"/>' +
+    '<path class="cue-arrow" d="M22 22v22m-7-7 7 7 7-7"/></svg><span>مرّر لبدء المشهد</span>';
+  cue.addEventListener('click', playOpening);
+  let idleTimer = 0;
+  let playing = 0;
+
+  // يمرّر الصفحة بهدوء حتى تكتمل الكوشة، ويتوقف فور تدخّل المستخدم.
+  function playOpening() {
+    const top = journey.getBoundingClientRect().top + window.scrollY;
+    const from = window.scrollY;
+    const track = journey.offsetHeight - window.innerHeight - leadLength();
+    const inside = Math.max(0, from - top - leadLength()) / track;
+    const next = [.12, .19, .255, .355, .44, .58, .65, .725, .78, .87, .938, .995].find(stop => stop > inside + .01) || 1;
+    const to = top + leadLength() + track * next;
+    const duration = Math.min(4200, Math.max(1400, (to - from) / window.innerHeight * 1700));
+    const id = ++playing;
+    const began = performance.now();
+    const step = now => {
+      if (id !== playing) return;
+      const t = clamp((now - began) / duration);
+      window.scrollTo({ top: from + (to - from) * t * t * (3 - 2 * t), behavior: 'instant' });
+      if (t < 1) window.requestAnimationFrame(step);
+    };
+    window.requestAnimationFrame(step);
+  }
+  ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(type =>
+    window.addEventListener(type, () => { playing++; }, { passive: true }));
+
+  // إن توقف الزائر داخل المشهد يعود المؤشر ليذكّره بالمتابعة.
+  function waitForIdle() {
+    cue.classList.remove('is-idle');
+    window.clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(() => cue.classList.add('is-idle'), 1800);
+  }
+
   const buildStatus = document.createElement('p');
   buildStatus.className = 'cinema-build-status';
   buildStatus.setAttribute('aria-live', 'polite');
@@ -153,7 +192,7 @@
   progress.setAttribute('aria-hidden', 'true');
   const progressFill = document.createElement('span');
   progress.append(progressFill);
-  hero.append(controls, progress);
+  hero.append(controls, cue, progress);
 
   const clamp = value => Math.max(0, Math.min(1, value));
   const blend = (value, start, end) => {
@@ -220,6 +259,12 @@
     if (onWall === wall.plane.hidden) wall.plane.hidden = wall.light.hidden = !onWall;
     shade.style.opacity = String(blend(displayedZoom, .6, 1));
     controls.classList.toggle('is-opening', displayedZoom < .9);
+    const onScene = displayedZoom > .5;
+    cue.classList.toggle('is-scene', onScene);
+    cue.classList.toggle('is-away', !onScene && displayedZoom > .3 || p > .97);
+    cue.style.setProperty('--fill', String(clamp(displayedZoom / .3)));
+    const cueName = onScene ? 'تابع المشهد' : 'مرّر لبدء المشهد';
+    if (cue.getAttribute('aria-label') !== cueName) cue.setAttribute('aria-label', cueName);
     openingCopy.style.opacity = String(1 - blend(displayedZoom, .12, .42));
     openingCopy.style.transform = `translateY(${-40 * blend(displayedZoom, .12, .42)}px)`;
     openingCopy.inert = displayedZoom > .42;
@@ -260,11 +305,15 @@
   function updateMode() {
     const isStatic = manualStatic || motionPreference.matches;
     journey.classList.toggle('is-static', isStatic);
-    toggle.textContent = isStatic ? 'عرض ثابت · تفعيل الحركة' : 'إيقاف الحركة';
+    toggle.innerHTML = isStatic
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>';
+    toggle.setAttribute('aria-label', 'إيقاف الحركة');
+    toggle.title = isStatic ? 'تشغيل الحركة' : 'إيقاف الحركة';
     toggle.setAttribute('aria-pressed', String(isStatic));
     // A system preference always takes precedence over the optional motion button.
     toggle.disabled = motionPreference.matches;
-    if (motionPreference.matches) toggle.textContent = 'عرض ثابت · حسب إعدادات جهازك';
+    if (motionPreference.matches) toggle.title = 'الحركة متوقفة حسب إعدادات جهازك';
     openingCopy.inert = false;
     pointerX = 0;
     pointerY = 0;
@@ -297,7 +346,7 @@
     updateMode();
     if (wasInside) journey.scrollIntoView({ behavior: 'instant', block: 'start' });
   });
-  window.addEventListener('scroll', requestPaint, { passive: true });
+  window.addEventListener('scroll', () => { requestPaint(); waitForIdle(); }, { passive: true });
   window.addEventListener('resize', requestPaint, { passive: true });
   hero.addEventListener('pointermove', event => {
     if (!pointerCapable.matches || manualStatic || motionPreference.matches) return;
