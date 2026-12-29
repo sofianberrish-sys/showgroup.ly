@@ -205,3 +205,17 @@ dialog { background: var(--night); }
   .cinema-chapters { display: none; }
   .cinema-build-status { bottom: 104px; font-size: 38px; }
 }
+
+/* الصور العرضية: قوس أوسع وأهدأ حتى لا يُقصّ المشهد */
+.room-stage { --room: #a65a38; }
+.room-build { --room: #f8d3da; --on: #4a1424; }
+.room-wide { grid-template-columns: .72fr 1.28fr; gap: 4vw; }
+.room-wide h3 { font-size: clamp(38px, 5.2vw, 88px); }
+.room-wide .room-arch { width: min(100%, 96svh); height: min(78svh, 44vw); border-radius: 50% 50% 0 0 / 24% 24% 0 0; }
+.room-stage.room-wide img { object-position: 0 50%; }
+.room-build.room-wide img { object-position: 0 50%; }
+@media (max-width: 700px) {
+  .room-wide { grid-template-columns: 1fr; grid-template-rows: 1fr auto; padding-inline: 0; }
+  .room-wide .room-copy { align-self: center; padding-inline: 22px; }
+  .room-wide .room-arch { height: auto; width: 100%; min-height: 0; aspect-ratio: 1.24; }
+}
